@@ -23,15 +23,25 @@ public class TournamentProgressionService : ITournamentProgressionService
         {
             throw new ArgumentNullException(nameof(loser));
         }
+        
+        if (ReferenceEquals(winner, loser))
+        {
+            throw new ArgumentException("Winner and loser cannot be the same team.");
+        }
+        
+        if (!ReferenceEquals(winner, match.Team1) && !ReferenceEquals(winner, match.Team2))
+        {
+            throw new ArgumentException("Winner must be one of the competing teams.");
+        }
 
-        // Match.SetWinner validates that the winner is part of the match
-        match.SetWinner(winner);
-
-        // Validate that the loser is the other competing team
         if (!ReferenceEquals(loser, match.Team1) && !ReferenceEquals(loser, match.Team2))
         {
             throw new ArgumentException("Loser must be one of the competing teams.");
         }
+        
+        match.SetWinner(winner);
+        winner.RecordWin();
+        loser.RecordLoss();
 
         // Trigger team elimination for the loser
         if (!loser.IsEliminated)
