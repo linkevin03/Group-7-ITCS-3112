@@ -21,27 +21,6 @@ public interface IMatchSchedulingService
     /// <returns>
     /// The newly created <see cref="Bracket"/> instance containing the initial schedule.
     /// </returns>
-    /// <remarks>
-    /// Preconditions:
-    /// - bracketType must not be null.
-    /// - teams must not be null and must contain at least two teams.
-    /// 
-    /// Postconditions:
-    /// - A new Bracket is initialized, linked to the specified bracket type, and populated with initial opening round matches.
-    /// 
-    /// Expected failures:
-    /// - ArgumentNullException when bracketType or teams is null.
-    /// - InvalidOperationException when there are insufficient teams to generate matches.
-    /// 
-    /// Side Effects:
-    /// - Instantiates a new bracket object and generates initial match entities in memory.
-    /// </remarks>
-    /// <exception cref="ArgumentNullException">
-    /// Thrown when bracketType or teams is null.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when there are insufficient teams to generate matches.
-    /// </exception>
     Bracket CreateBracket(IBracketType bracketType, IEnumerable<Team> teams);
 
     /// <summary>
@@ -53,21 +32,22 @@ public interface IMatchSchedulingService
     /// <param name="newTime">
     /// The new start time to assign.
     /// </param>
-    /// <remarks>
-    /// Preconditions:
-    /// - match must not be null.
-    /// 
-    /// Postconditions:
-    /// - The target match's start time property is updated to the new time.
-    /// 
-    /// Expected failures:
-    /// - ArgumentNullException when match is null.
-    /// 
-    /// Side Effects:
-    /// - Mutates the scheduled start time state of the provided Match instance.
-    /// </remarks>
-    /// <exception cref="ArgumentNullException">
-    /// Thrown when match is null.
-    /// </exception>
     void RescheduleMatch(Match match, DateTime newTime);
+
+    /// <summary>
+    /// Adjusts a match's scheduled start time by a specified delay, optionally cascading to later matches in the bracket.
+    /// </summary>
+    /// <param name="match">
+    /// The match to delay. Must not be null.
+    /// </param>
+    /// <param name="delay">
+    /// The time offset to apply to the match's start time.
+    /// </param>
+    /// <param name="bracket">
+    /// Optional bracket context when cascading delays to subsequent matches.
+    /// </param>
+    /// <param name="cascadeSubsequentMatches">
+    /// When true, shifts later matches in the provided bracket by the same delay.
+    /// </param>
+    void AdjustMatchDelay(Match match, TimeSpan delay, Bracket bracket = null, bool cascadeSubsequentMatches = false);
 }
