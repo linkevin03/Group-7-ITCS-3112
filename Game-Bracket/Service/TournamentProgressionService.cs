@@ -58,7 +58,6 @@ public class TournamentProgressionService : ITournamentProgressionService
         winner.RecordWin();
         loser.RecordLoss();
 
-        // Trigger team elimination for the loser
         if (!loser.IsEliminated)
         {
             loser.Eliminate();
@@ -82,7 +81,6 @@ public class TournamentProgressionService : ITournamentProgressionService
             throw new InvalidOperationException("Cannot advance bracket using an uncompleted match.");
         }
 
-        // Generate the next round matches using the bracket type strategy
         var nextRoundNumber = completedMatch.RoundNumber + 1;
         var nextRoundMatches = bracket.Type.GenerateNextRound(bracket.Matches, nextRoundNumber);
     }
