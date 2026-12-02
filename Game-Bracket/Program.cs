@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -142,9 +142,15 @@ class Program
         Team loser = ReferenceEquals(sampleMatch.Team1, sampleMatch.Winner) ? sampleMatch.Team2 : sampleMatch.Team1;
         Console.WriteLine($"Loser ({loser.Name}) elimination status: {loser.IsEliminated}\n");
 
+        // Complete any remaining unplayed matches in the bracket so tournament finalization can run cleanly
+        foreach (var m in tournamentBracket.Matches.Where(m => m.Winner == null))
+        {
+            progressionService.RecordMatchResult(m, m.Team1, m.Team2);
+        }
+
         // 9. MATCH DISPUTE OVERRIDE & ROLLBACK DEMO (COMMAND PATTERN)
         Console.WriteLine("[MATCH DISPUTE OVERRIDE (COMMAND PATTERN)]");
-        int matchId = sampleMatch.RoundNumber; 
+        int matchId = sampleMatch.RoundNumber;
         string previousWinnerId = sampleMatch.Winner.Name;
         string newWinnerId = loser.Name;
 
@@ -220,7 +226,27 @@ class Program
             Console.WriteLine($"Expected Service Exception Caught: {ex.Message}");
             int countAfterRejection = teamService.GetAllTeams().Count;
             Console.WriteLine(
-                $"State Verification: Collection count remains valid ({countAfterRejection} teams). Duplicate was successfully rejected.");
+                $"State Verification: Collection count remains valid ({countAfterRejection} teams). Duplicate was successfully rejected.\n");
         }
+
+        // 12. MATCH DELAY ADJUSTMENT (#8)
+        Console.WriteLine("[MATCH DELAY ADJUSTMENT (#8)]");
+        matchSchedulingService.AdjustMatchDelay(sampleMatch, TimeSpan.FromMinutes(30), tournamentBracket, cascadeSubsequentMatches: false);
+        Console.WriteLine($"Delayed {sampleMatch.Team1.Name} vs {sampleMatch.Team2.Name} by 30m -> {sampleMatch.StartTime}\n");
+
+        // 13. ROSTER SUBSTITUTION (#9)
+        Console.WriteLine("[ROSTER SUBSTITUTION (#9)]");
+        PlayerStats stats4 = new FPSStats(18, 4, 9);
+        Player player4 = new Player("Dana", "dana@angrybirds.com", stats4);
+        playerService.CreatePlayer(player4);
+
+        teamService.SubstitutePlayer("Angry Birds", player3, player4);
+        Console.WriteLine($"Substituted {player3.GetName()} with {player4.GetName()} on Angry Birds. Roster count: {updatedTeam.Roster.Count}\n");
+
+        // 14. GRAND CHAMPION CEREMONY & FINALIZATION (#10)
+        Console.WriteLine("[GRAND CHAMPION CEREMONY (#10)]");
+        var ceremony = progressionService.FinalizeTournament(tournamentBracket);
+        Console.WriteLine($"Tournament Status: {ceremony.Status} | Matches Played: {ceremony.TotalMatches}");
+        Console.WriteLine($"GRAND CHAMPION CROWNED: {ceremony.Champion.Name}!\n");
     }
 }
