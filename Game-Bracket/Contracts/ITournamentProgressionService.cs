@@ -1,5 +1,6 @@
 using System;
 using Game_Bracket.Domain;
+using Game_Bracket.Service;
 
 namespace Game_Bracket.Contracts;
 
