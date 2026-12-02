@@ -1,252 +1,649 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Game_Bracket.Contracts;
 using Game_Bracket.Domain;
 using Game_Bracket.Service;
 
-namespace Game_Bracket;
-
-class Program
+namespace Game_Bracket
 {
-    static void Main(string[] args)
+    class Program
     {
-        // --- CORE SERVICES ---
-        ITeamService teamService = new TeamService();
-        IPlayerService playerService = new PlayerService();
-        IMatchSchedulingService matchSchedulingService = new MatchSchedulingService();
-        ITournamentProgressionService progressionService = new TournamentProgressionService();
-        ILeaderboardService leaderboardService = new LeaderboardService();
-        IAgentSelectionService agentSelectionService = new AgentSelectionService();
-        BracketStateService bracketStateService = new BracketStateService();
-
-        Console.WriteLine("TOURNAMENT MANAGEMENT SYSTEM DEMO\n");
-
-        // 1. CREATE TEAMS
-        Console.WriteLine("[CREATE]");
-        Team team1 = new Team("Red Birds", "red_birds.png");
-        Team team2 = new Team("Blue Birds", "blue_birds.png");
-        Team team3 = new Team("Green Pigs", "green_pigs.png");
-        Team team4 = new Team("King Pig", "king_pig.png");
-
-        teamService.CreateTeam(team1);
-        teamService.CreateTeam(team2);
-        teamService.CreateTeam(team3);
-        teamService.CreateTeam(team4);
-        Console.WriteLine($"Created teams: {team1.Name}, {team2.Name}, {team3.Name}, {team4.Name}.\n");
-
-        // 2. READ BY IDENTIFIER & READ ALL
-        Console.WriteLine("[READ BY IDENTIFIER]");
-        Team retrievedTeam = teamService.GetTeamByName("Red Birds");
-        Console.WriteLine(
-            $"Team {retrievedTeam.Name} has {retrievedTeam.Wins} wins and {retrievedTeam.Roster.Count} player(s).\n");
-
-        Console.WriteLine("[READ ALL]");
-        Console.WriteLine("All registered teams in the system:");
-        foreach (Team team in teamService.GetAllTeams())
+        static void Main(string[] args)
         {
-            Console.WriteLine(team.Name);
-            Console.WriteLine($"team logo: {team.Logo}");
-            Console.WriteLine($"is eliminated?: {team.IsEliminated}\n");
-        }
+            // CORE SERVICES
+            ITeamService teamService = new TeamService();
+            IPlayerService playerService = new PlayerService();
+            IMatchSchedulingService matchSchedulingService = new MatchSchedulingService();
+            ITournamentProgressionService progressionService =
+                new TournamentProgressionService();
+            ILeaderboardService leaderboardService = new LeaderboardService();
+            IAgentSelectionService agentSelectionService =
+                new AgentSelectionService();
 
-        // 3. UPDATE TEAM
-        Console.WriteLine("[UPDATE]");
-        Console.WriteLine($"Before Update: Team name is {team1.Name}");
-        teamService.UpdateTeamName("Red Birds", "Angry Birds");
-        Team updatedTeam = teamService.GetTeamByName("Angry Birds");
-        Console.WriteLine($"After Update: Team name is {updatedTeam.Name}\n");
+            BracketStateService bracketStateService = new BracketStateService();
 
-        // 4. MATCH SCHEDULING SERVICE DEMO
-        Console.WriteLine("[MATCH SCHEDULING SERVICE]");
-        IBracketType bracketType = new SingleEliminationType();
-        Bracket tournamentBracket = matchSchedulingService.CreateBracket(bracketType, teamService.GetAllTeams());
-        Console.WriteLine(
-            $"MatchSchedulingService created a bracket with {tournamentBracket.Matches.Count} match(es).");
+            List<Player> allPlayers = new List<Player>();
 
-        var sampleMatch = tournamentBracket.Matches.First();
-        var rescheduledTime = DateTime.Now.AddDays(1);
-        matchSchedulingService.RescheduleMatch(sampleMatch, rescheduledTime);
-        Console.WriteLine($"Rescheduled match start time to: {sampleMatch.StartTime}\n");
+            Console.WriteLine("======================================");
+            Console.WriteLine("   TOURNAMENT MANAGEMENT SYSTEM");
+            Console.WriteLine("======================================\n");
 
-        // 5. MAP POOL VETO DEMO (FACTORY PATTERN)
-        Console.WriteLine("[MAP VETO SERVICE (FACTORY PATTERN)]");
-        Map[] mapPool = new Map[]
-        {
-            new Map("Ascent", "ascent.png"),
-            new Map("Bind", "bind.png"),
-            new Map("Haven", "haven.png")
-        };
-        IMapVetoService mapVetoService = new MapVetoService(mapPool, "BestOfOne", new MapVetoFactory());
-        mapVetoService.RunMapVeto();
-        Console.WriteLine($"Map Veto Complete. Selected Map: {mapVetoService.GetSelectedMap().Name}\n");
+            // ==========================================
+            // 1. CREATE TEAMS
+            // ==========================================
 
-        // 6. ROSTER & STATS SETUP (Assigned to the actual teams playing in sampleMatch)
-        Console.WriteLine("[ROSTER & STATS SETUP]");
-        PlayerStats stats1 = new FPSStats(15, 5, 10);
-        Player player1 = new Player("Alice", "alice@redbirds.com", stats1);
+            Console.WriteLine("HOW MANY TEAMS ARE PARTICIPATING?");
+            int teamCount = ReadInt("Number of teams: ", 2);
 
-        PlayerStats stats2 = new FPSStats(22, 3, 8);
-        Player player2 = new Player("Bob", "bob@bluebirds.com", stats2);
+            for (int i = 0; i < teamCount; i++)
+            {
+                Console.WriteLine($"\nCreating Team {i + 1}");
 
-        PlayerStats stats3 = new FPSStats(12, 7, 14);
-        Player player3 = new Player("Charlie", "charlie@redbirds.com", stats3);
+                while (true)
+                {
+                    string name = ReadRequired("Enter team name: ");
+                    string logo = ReadRequired("Enter team logo filename: ");
 
-        playerService.CreatePlayer(player1);
-        playerService.CreatePlayer(player2);
-        playerService.CreatePlayer(player3);
+                    try
+                    {
+                        Team team = new Team(name, logo);
+                        teamService.CreateTeam(team);
 
-        sampleMatch.Team1.AddPlayer(player1);
-        sampleMatch.Team1.AddPlayer(player3);
-        sampleMatch.Team2.AddPlayer(player2);
+                        Console.WriteLine($"Team '{name}' created successfully.");
+                        break;
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        Console.WriteLine($"Error: {ex.Message}");
+                        Console.WriteLine("Please try another team name.\n");
+                    }
+                }
+            }
 
-        Player retrievedPlayer = playerService.GetPlayerByEmail("alice@redbirds.com");
-        Console.WriteLine($"Created and registered player {retrievedPlayer.GetName()} ({retrievedPlayer.GetEmail()})");
-        Console.WriteLine($"Added players to match teams ({sampleMatch.Team1.Name} vs {sampleMatch.Team2.Name})\n");
+            // ==========================================
+            // 2. DISPLAY REGISTERED TEAMS
+            // ==========================================
 
-        // 7. VALORANT AGENT SELECTION DEMO
-        Console.WriteLine("[AGENT SELECTION SERVICE]");
-        Agent jett = new Agent("Jett", AgentRole.Duelist, "jett.png");
-        Agent omen = new Agent("Omen", AgentRole.Controller, "omen.png");
+            Console.WriteLine("\n========== REGISTERED TEAMS ==========");
 
-        agentSelectionService.SelectAndLockAgent(sampleMatch, sampleMatch.Team1, player1, jett);
-        agentSelectionService.SelectAndLockAgent(sampleMatch, sampleMatch.Team2, player2, jett);
+            foreach (Team team in teamService.GetAllTeams())
+            {
+                Console.WriteLine($"Team: {team.Name}");
+                Console.WriteLine($"Logo: {team.Logo}");
+                Console.WriteLine($"Wins: {team.Wins}");
+                Console.WriteLine();
+            }
 
-        Console.WriteLine($"Agent selections locked for {sampleMatch.Team1.Name} vs {sampleMatch.Team2.Name}:");
-        foreach (var selection in agentSelectionService.GetSelectionsForMatch(sampleMatch))
-        {
+            // ==========================================
+            // 3. REGISTER PLAYERS AND ROSTERS
+            // ==========================================
+
+            Console.WriteLine("========== PLAYER REGISTRATION ==========");
+
+            foreach (Team team in teamService.GetAllTeams())
+            {
+                Console.WriteLine($"\nRegistering players for {team.Name}");
+
+                bool addAnother = true;
+
+                while (addAnother)
+                {
+                    string name = ReadRequired("Player name: ");
+                    string email = ReadRequired("Player email: ");
+
+                    Console.WriteLine("Enter player statistics:");
+
+                    int kills = ReadInt("Kills: ", 0);
+                    int deaths = ReadInt("Deaths: ", 0);
+                    int assists = ReadInt("Assists: ", 0);
+
+                    try
+                    {
+                        PlayerStats stats = new FPSStats(
+                            kills, deaths, assists);
+
+                        Player player = new Player(name, email, stats);
+
+                        playerService.CreatePlayer(player);
+
+                        team.AddPlayer(player);
+                        allPlayers.Add(player);
+
+                        Console.WriteLine(
+                            $"{name} successfully added to {team.Name}.");
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        Console.WriteLine($"Registration failed: {ex.Message}");
+                    }
+
+                    Console.Write("\nAdd another player to this team? (y/n): ");
+                    addAnother = ReadYesNo();
+                }
+
+                if (team.Roster.Count == 0)
+                {
+                    Console.WriteLine(
+                        $"Warning: {team.Name} has no registered players.");
+                }
+            }
+
+            // ==========================================
+            // 4. CREATE TOURNAMENT BRACKET
+            // ==========================================
+
+            Console.WriteLine("\n========== TOURNAMENT SETUP ==========");
+
+            IBracketType bracketType = new SingleEliminationType();
+
+            Bracket tournamentBracket =
+                matchSchedulingService.CreateBracket(
+                    bracketType,
+                    teamService.GetAllTeams());
+
             Console.WriteLine(
-                $" - {selection.Player.GetName()} locked in {selection.SelectedAgent.Name} ({selection.SelectedAgent.Role})");
-        }
+                $"Tournament bracket created with " +
+                $"{tournamentBracket.Matches.Count} matches.");
 
-        try
-        {
-            Console.WriteLine($"Attempting duplicate pick: {player3.GetName()} picking {jett.Name} on {sampleMatch.Team1.Name}...");
-            agentSelectionService.SelectAndLockAgent(sampleMatch, sampleMatch.Team1, player3, jett);
-        }
-        catch (InvalidOperationException ex)
-        {
-            Console.WriteLine($"Expected Agent Rule Caught: {ex.Message}");
-            agentSelectionService.SelectAndLockAgent(sampleMatch, sampleMatch.Team1, player3, omen);
-            Console.WriteLine($"Resolved: {player3.GetName()} locked in {omen.Name} ({omen.Role}).\n");
-        }
+            // ==========================================
+            // 5. MATCH SCHEDULING
+            // ==========================================
 
-        // 8. TOURNAMENT PROGRESSION SERVICE DEMO
-        Console.WriteLine("[TOURNAMENT PROGRESSION SERVICE]");
-        Console.WriteLine($"Simulating match result between {sampleMatch.Team1.Name} and {sampleMatch.Team2.Name}...");
+            Console.WriteLine("\n========== MATCH SCHEDULING ==========");
 
-        progressionService.RecordMatchResult(sampleMatch, sampleMatch.Team1, sampleMatch.Team2);
-        Console.WriteLine($"Winner recorded: {sampleMatch.Winner.Name}");
+            foreach (var match in tournamentBracket.Matches)
+            {
+                Console.WriteLine(
+                    $"\n{match.Team1.Name} vs {match.Team2.Name}");
 
-        Team loser = ReferenceEquals(sampleMatch.Team1, sampleMatch.Winner) ? sampleMatch.Team2 : sampleMatch.Team1;
-        Console.WriteLine($"Loser ({loser.Name}) elimination status: {loser.IsEliminated}\n");
+                DateTime scheduledTime = ReadDateTime(
+                    "Enter match date and time (MM/dd/yyyy HH:mm): ");
 
-        // Complete any remaining unplayed matches in the bracket so tournament finalization can run cleanly
-        foreach (var m in tournamentBracket.Matches.Where(m => m.Winner == null))
-        {
-            progressionService.RecordMatchResult(m, m.Team1, m.Team2);
-        }
+                matchSchedulingService.RescheduleMatch(
+                    match, scheduledTime);
 
-        // 9. MATCH DISPUTE OVERRIDE & ROLLBACK DEMO (COMMAND PATTERN)
-        Console.WriteLine("[MATCH DISPUTE OVERRIDE (COMMAND PATTERN)]");
-        int matchId = sampleMatch.RoundNumber;
-        string previousWinnerId = sampleMatch.Winner.Name;
-        string newWinnerId = loser.Name;
+                Console.WriteLine(
+                    $"Match scheduled for {match.StartTime}");
+            }
 
-        Console.WriteLine($"Dispute filed on Match {matchId}. Overriding winner to {newWinnerId}...");
-        ICommand overrideCommand = new OverrideMatchCommand(bracketStateService, matchId, newWinnerId, previousWinnerId);
-        overrideCommand.Execute();
+            // ==========================================
+            // 6. MAP POOL AND MAP VETO
+            // ==========================================
 
-        Console.WriteLine("Rolling back override via Unexecute()...");
-        overrideCommand.Unexecute();
-        Console.WriteLine("Rollback completed successfully.\n");
+            Console.WriteLine("\n========== MAP VETO ==========");
 
-        // 10. LEADERBOARD SERVICE DEMO
-        Console.WriteLine("[LEADERBOARD SERVICE]");
-        var teamStandings = leaderboardService.GetTeamStandings(teamService.GetAllTeams());
-        Console.WriteLine("Team Standings:");
-        foreach (var t in teamStandings)
-        {
-            Console.WriteLine($" - {t.Name} | Wins: {t.Wins} | Eliminated: {t.IsEliminated}");
-        }
+            int mapCount = ReadInt("How many maps are in the map pool? ", 3);
 
-        var playerRankings = leaderboardService.GetPlayerRankings(new[] { player1, player2, player3 }, "Kills");
-        Console.WriteLine("\nPlayer Rankings (Sorted by Kills):");
-        foreach (var p in playerRankings)
-        {
-            Console.WriteLine($" - {p.GetName()} | Kills: {p.Stats.GetStatValue("Kills")}");
-        }
+            List<Map> mapPool = new List<Map>();
 
-        Console.WriteLine();
+            for (int i = 0; i < mapCount; i++)
+            {
+                Console.WriteLine($"\nMap {i + 1}");
 
-        // 11. DELETE & RULE ENFORCEMENT DEMOS
-        Console.WriteLine("[DELETE]");
-        Console.WriteLine("Removing team 'Blue Birds'");
-        teamService.DeleteTeam("Blue Birds");
-        Console.WriteLine("Remaining teams in the system:");
-        foreach (Team team in teamService.GetAllTeams())
-        {
-            Console.WriteLine(team.Name);
-        }
+                string mapName = ReadRequired("Map name: ");
+                string mapLogo = ReadRequired("Map image filename: ");
 
-        Console.WriteLine();
-        Console.WriteLine("[RULE ENFORCEMENT]");
+                mapPool.Add(new Map(mapName, mapLogo));
+            }
 
-        Console.WriteLine("[REJECTED DOMAIN-OBJECT OPERATION] - Scheduling a match with eliminated team");
-        Team team5 = new Team("Sad Pigs", "sad_pigs.png");
-        teamService.CreateTeam(team5);
+            IMapVetoService mapVetoService = new MapVetoService(
+                mapPool.ToArray(),
+                "BestOfOne",
+                new MapVetoFactory());
 
-        team5.Eliminate();
-        Console.WriteLine($"Team {team5.Name} has been eliminated.");
+            Console.WriteLine("\nRunning map veto...");
+            mapVetoService.RunMapVeto();
 
-        try
-        {
-            Match invalidMatch = new Match(updatedTeam, team5, DateTime.Now, 1);
-        }
-        catch (InvalidOperationException ex)
-        {
-            Console.WriteLine($"Expected Domain Exception Caught: {ex.Message}");
-            int currentCount = teamService.GetAllTeams().Count;
-            Console.WriteLine($"State Verification: '{team5.Name}' remains eliminated = {team5.IsEliminated}, " +
-                              $"and active collection count is intact at {currentCount} teams.\n");
-        }
-
-        Console.WriteLine("[REJECTED SERVICE OPERATION] - Duplicate Team Name");
-        Team duplicateTeam = new Team("Angry Birds", "duplicate.png");
-        int countBeforeRejection = teamService.GetAllTeams().Count;
-        Console.WriteLine($"Team count before rejection attempt: {countBeforeRejection}");
-
-        try
-        {
-            teamService.CreateTeam(duplicateTeam);
-        }
-        catch (InvalidOperationException ex)
-        {
-            Console.WriteLine($"Expected Service Exception Caught: {ex.Message}");
-            int countAfterRejection = teamService.GetAllTeams().Count;
             Console.WriteLine(
-                $"State Verification: Collection count remains valid ({countAfterRejection} teams). Duplicate was successfully rejected.\n");
+                $"Selected map: {mapVetoService.GetSelectedMap().Name}");
+
+            // ==========================================
+            // 7. AGENT SELECTION
+            // ==========================================
+
+            Console.WriteLine("\n========== VALORANT AGENT SELECTION ==========");
+
+            List<Agent> agentPool = new List<Agent>();
+
+            int agentCount = ReadInt(
+                "How many agents should be available? ", 1);
+
+            for (int i = 0; i < agentCount; i++)
+            {
+                Console.WriteLine($"\nAgent {i + 1}");
+
+                string agentName = ReadRequired("Agent name: ");
+
+                AgentRole role;
+
+                while (true)
+                {
+                    Console.WriteLine(
+                        "Available roles: Duelist, Controller, Initiator, Sentinel");
+
+                    string roleInput = ReadRequired("Agent role: ");
+
+                    if (Enum.TryParse(roleInput, true, out role)
+                        && Enum.IsDefined(typeof(AgentRole), role))
+                    {
+                        break;
+                    }
+
+                    Console.WriteLine("Invalid agent role.");
+                }
+
+                string image = ReadRequired("Agent image filename: ");
+
+                agentPool.Add(new Agent(agentName, role, image));
+            }
+
+            foreach (var match in tournamentBracket.Matches)
+            {
+                Console.WriteLine(
+                    $"\nAgent selection for {match.Team1.Name} vs {match.Team2.Name}");
+
+                SelectAgents(
+                    agentSelectionService,
+                    match,
+                    match.Team1,
+                    agentPool);
+
+                SelectAgents(
+                    agentSelectionService,
+                    match,
+                    match.Team2,
+                    agentPool);
+            }
+
+            // ==========================================
+            // 8. ENTER MATCH RESULTS
+            // ==========================================
+
+            Console.WriteLine("\n========== MATCH RESULTS ==========");
+
+            foreach (var match in tournamentBracket.Matches)
+            {
+                Console.WriteLine(
+                    $"\nMatch: {match.Team1.Name} vs {match.Team2.Name}");
+
+                Console.WriteLine($"1. {match.Team1.Name}");
+                Console.WriteLine($"2. {match.Team2.Name}");
+
+                int winnerChoice = ReadInt(
+                    "Enter the winning team (1 or 2): ", 1, 2);
+
+                Team winner = winnerChoice == 1
+                    ? match.Team1
+                    : match.Team2;
+
+                Team loser = winnerChoice == 1
+                    ? match.Team2
+                    : match.Team1;
+
+                progressionService.RecordMatchResult(
+                    match, winner, loser);
+
+                Console.WriteLine(
+                    $"Winner: {match.Winner.Name}");
+
+                Console.WriteLine(
+                    $"Eliminated: {loser.Name}");
+            }
+
+            // ==========================================
+            // 9. DISPLAY AGENT SELECTIONS
+            // ==========================================
+
+            Console.WriteLine("\n========== LOCKED AGENTS ==========");
+
+            foreach (var match in tournamentBracket.Matches)
+            {
+                Console.WriteLine(
+                    $"\n{match.Team1.Name} vs {match.Team2.Name}");
+
+                foreach (var selection in
+                         agentSelectionService.GetSelectionsForMatch(match))
+                {
+                    Console.WriteLine(
+                        $"{selection.Player.GetName()} - " +
+                        $"{selection.SelectedAgent.Name} " +
+                        $"({selection.SelectedAgent.Role})");
+                }
+            }
+
+            // ==========================================
+            // 10. MATCH DISPUTE OVERRIDE
+            // ==========================================
+
+            Console.WriteLine("\n========== MATCH DISPUTE ==========");
+
+            Console.Write("Would you like to dispute a match? (y/n): ");
+
+            if (ReadYesNo())
+            {
+                var completedMatches = tournamentBracket.Matches
+                    .Where(m => m.Winner != null)
+                    .ToList();
+
+                if (completedMatches.Count > 0)
+                {
+                    for (int i = 0; i < completedMatches.Count; i++)
+                    {
+                        var m = completedMatches[i];
+
+                        Console.WriteLine(
+                            $"{i + 1}. {m.Team1.Name} vs {m.Team2.Name} " +
+                            $"| Winner: {m.Winner.Name}");
+                    }
+
+                    int choice = ReadInt(
+                        "Select match to dispute: ",
+                        1, completedMatches.Count);
+
+                    var disputedMatch = completedMatches[choice - 1];
+
+                    Team previousWinner = disputedMatch.Winner;
+
+                    Team newWinner = ReferenceEquals(
+                        previousWinner, disputedMatch.Team1)
+                        ? disputedMatch.Team2
+                        : disputedMatch.Team1;
+
+                    Console.WriteLine(
+                        $"Changing winner from {previousWinner.Name} " +
+                        $"to {newWinner.Name}.");
+
+                    ICommand overrideCommand = new OverrideMatchCommand(
+                        bracketStateService,
+                        disputedMatch.RoundNumber,
+                        newWinner.Name,
+                        previousWinner.Name);
+
+                    overrideCommand.Execute();
+
+                    Console.WriteLine("Override executed.");
+
+                    Console.Write("Rollback this override? (y/n): ");
+
+                    if (ReadYesNo())
+                    {
+                        overrideCommand.Unexecute();
+                        Console.WriteLine("Override rolled back.");
+                    }
+                }
+                else
+                {
+                    Console.WriteLine("No completed matches to dispute.");
+                }
+            }
+
+            // ==========================================
+            // 11. LEADERBOARDS
+            // ==========================================
+
+            Console.WriteLine("\n========== TEAM STANDINGS ==========");
+
+            var standings = leaderboardService.GetTeamStandings(
+                teamService.GetAllTeams());
+
+            foreach (var team in standings)
+            {
+                Console.WriteLine(
+                    $"{team.Name} | Wins: {team.Wins} | " +
+                    $"Eliminated: {team.IsEliminated}");
+            }
+
+            Console.WriteLine("\n========== PLAYER RANKINGS ==========");
+
+            var rankings = leaderboardService.GetPlayerRankings(
+                allPlayers, "Kills");
+
+            foreach (var player in rankings)
+            {
+                Console.WriteLine(
+                    $"{player.GetName()} | " +
+                    $"Kills: {player.Stats.GetStatValue("Kills")}");
+            }
+
+            // ==========================================
+            // 12. ROSTER SUBSTITUTION
+            // ==========================================
+
+            Console.WriteLine("\n========== ROSTER SUBSTITUTION ==========");
+
+            Console.Write("Would you like to substitute a player? (y/n): ");
+
+            if (ReadYesNo())
+            {
+                string teamName = ReadRequired("Enter team name: ");
+
+                try
+                {
+                    Team team = teamService.GetTeamByName(teamName);
+
+                    Console.WriteLine("Current roster:");
+
+                    foreach (Player player in team.Roster)
+                    {
+                        Console.WriteLine(
+                            $"{player.GetName()} | {player.GetEmail()}");
+                    }
+
+                    string oldEmail = ReadRequired(
+                        "Enter the email of the player leaving: ");
+
+                    Player oldPlayer = playerService.GetPlayerByEmail(
+                        oldEmail);
+
+                    Console.WriteLine("\nRegister replacement player:");
+
+                    string newName = ReadRequired("Name: ");
+                    string newEmail = ReadRequired("Email: ");
+
+                    int kills = ReadInt("Kills: ", 0);
+                    int deaths = ReadInt("Deaths: ", 0);
+                    int assists = ReadInt("Assists: ", 0);
+
+                    PlayerStats stats = new FPSStats(
+                        kills, deaths, assists);
+
+                    Player newPlayer = new Player(
+                        newName, newEmail, stats);
+
+                    playerService.CreatePlayer(newPlayer);
+
+                    teamService.SubstitutePlayer(
+                        teamName, oldPlayer, newPlayer);
+
+                    allPlayers.Remove(oldPlayer);
+                    allPlayers.Add(newPlayer);
+
+                    Console.WriteLine(
+                        $"{oldPlayer.GetName()} replaced by " +
+                        $"{newPlayer.GetName()}.");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    Console.WriteLine($"Substitution failed: {ex.Message}");
+                }
+            }
+
+            // ==========================================
+            // 13. FINALIZE TOURNAMENT
+            // ==========================================
+
+            Console.WriteLine("\n========== GRAND CHAMPION CEREMONY ==========");
+
+            var ceremony = progressionService.FinalizeTournament(
+                tournamentBracket);
+
+            Console.WriteLine($"Tournament Status: {ceremony.Status}");
+            Console.WriteLine($"Matches Played: {ceremony.TotalMatches}");
+
+            if (ceremony.Champion != null)
+            {
+                Console.WriteLine(
+                    $"\nGRAND CHAMPION: {ceremony.Champion.Name}!");
+            }
+
+            Console.WriteLine("\nTournament completed.");
         }
 
-        // 12. MATCH DELAY ADJUSTMENT (#8)
-        Console.WriteLine("[MATCH DELAY ADJUSTMENT (#8)]");
-        matchSchedulingService.AdjustMatchDelay(sampleMatch, TimeSpan.FromMinutes(30), tournamentBracket, cascadeSubsequentMatches: false);
-        Console.WriteLine($"Delayed {sampleMatch.Team1.Name} vs {sampleMatch.Team2.Name} by 30m -> {sampleMatch.StartTime}\n");
+        // ==========================================
+        // HELPER METHODS
+        // ==========================================
 
-        // 13. ROSTER SUBSTITUTION (#9)
-        Console.WriteLine("[ROSTER SUBSTITUTION (#9)]");
-        PlayerStats stats4 = new FPSStats(18, 4, 9);
-        Player player4 = new Player("Dana", "dana@angrybirds.com", stats4);
-        playerService.CreatePlayer(player4);
+        static string ReadRequired(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
 
-        teamService.SubstitutePlayer("Angry Birds", player3, player4);
-        Console.WriteLine($"Substituted {player3.GetName()} with {player4.GetName()} on Angry Birds. Roster count: {updatedTeam.Roster.Count}\n");
+                string input = Console.ReadLine();
 
-        // 14. GRAND CHAMPION CEREMONY & FINALIZATION (#10)
-        Console.WriteLine("[GRAND CHAMPION CEREMONY (#10)]");
-        var ceremony = progressionService.FinalizeTournament(tournamentBracket);
-        Console.WriteLine($"Tournament Status: {ceremony.Status} | Matches Played: {ceremony.TotalMatches}");
-        Console.WriteLine($"GRAND CHAMPION CROWNED: {ceremony.Champion.Name}!\n");
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    return input.Trim();
+                }
+
+                Console.WriteLine("Input cannot be empty.");
+            }
+        }
+
+        static int ReadInt(string prompt, int minimum)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+
+                if (int.TryParse(Console.ReadLine(), out int result)
+                    && result >= minimum)
+                {
+                    return result;
+                }
+
+                Console.WriteLine(
+                    $"Please enter a valid number (minimum {minimum}).");
+            }
+        }
+
+        static int ReadInt(string prompt, int minimum, int maximum)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+
+                if (int.TryParse(Console.ReadLine(), out int result)
+                    && result >= minimum && result <= maximum)
+                {
+                    return result;
+                }
+
+                Console.WriteLine(
+                    $"Please enter a number between {minimum} and {maximum}.");
+            }
+        }
+
+        static bool ReadYesNo()
+        {
+            while (true)
+            {
+                string input = Console.ReadLine()?.Trim().ToLower();
+
+                if (input == "y" || input == "yes")
+                    return true;
+
+                if (input == "n" || input == "no")
+                    return false;
+
+                Console.Write("Please enter y or n: ");
+            }
+        }
+
+        static DateTime ReadDateTime(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+
+                if (DateTime.TryParseExact(
+                        Console.ReadLine(),
+                        "MM/dd/yyyy HH:mm",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None,
+                        out DateTime result))
+                {
+                    return result;
+                }
+
+                Console.WriteLine(
+                    "Invalid date. Example: 12/15/2026 18:30");
+            }
+        }
+
+        static void SelectAgents(
+            IAgentSelectionService agentSelectionService,
+            Match match,
+            Team team,
+            List<Agent> agentPool)
+        {
+            Console.WriteLine($"\nAgent selection for {team.Name}");
+
+            if (team.Roster.Count == 0)
+            {
+                Console.WriteLine("No players registered for this team.");
+                return;
+            }
+
+            foreach (Player player in team.Roster)
+            {
+                bool selected = false;
+
+                while (!selected)
+                {
+                    Console.WriteLine(
+                        $"\nPlayer: {player.GetName()}");
+
+                    Console.WriteLine("Available agents:");
+
+                    for (int i = 0; i < agentPool.Count; i++)
+                    {
+                        Console.WriteLine(
+                            $"{i + 1}. {agentPool[i].Name} " +
+                            $"({agentPool[i].Role})");
+                    }
+
+                    int choice = ReadInt(
+                        "Choose an agent: ",
+                        1, agentPool.Count);
+
+                    Agent selectedAgent = agentPool[choice - 1];
+
+                    try
+                    {
+                        agentSelectionService.SelectAndLockAgent(
+                            match,
+                            team,
+                            player,
+                            selectedAgent);
+
+                        Console.WriteLine(
+                            $"{player.GetName()} locked in " +
+                            $"{selectedAgent.Name}.");
+
+                        selected = true;
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        Console.WriteLine(
+                            $"Agent selection rejected: {ex.Message}");
+
+                        Console.WriteLine(
+                            "Please select another agent.");
+                    }
+                }
+            }
+        }
     }
 }
