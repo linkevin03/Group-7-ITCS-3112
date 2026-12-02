@@ -90,4 +90,51 @@ public class TeamService : ITeamService
         var team = GetTeamByName(name);
         _teams.Remove(team);
     }
+
+    public void SubstitutePlayer(string teamName, Player outgoingPlayer, Player incomingPlayer)
+    {
+        if (outgoingPlayer == null)
+        {
+            throw new ArgumentNullException(nameof(outgoingPlayer));
+        }
+
+        if (incomingPlayer == null)
+        {
+            throw new ArgumentNullException(nameof(incomingPlayer));
+        }
+
+        Team team = GetTeamByName(teamName);
+
+        if (team.IsEliminated)
+        {
+            throw new InvalidOperationException($"Cannot substitute players on eliminated team '{team.Name}'.");
+        }
+
+        team.RemovePlayer(outgoingPlayer);
+        team.AddPlayer(incomingPlayer);
+    }
+
+    public void TransferPlayer(string fromTeamName, string toTeamName, Player player)
+    {
+        if (player == null)
+        {
+            throw new ArgumentNullException(nameof(player));
+        }
+
+        if (string.Equals(fromTeamName, toTeamName, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("Source and destination teams must be different.");
+        }
+
+        Team sourceTeam = GetTeamByName(fromTeamName);
+        Team targetTeam = GetTeamByName(toTeamName);
+
+        if (sourceTeam.IsEliminated || targetTeam.IsEliminated)
+        {
+            throw new InvalidOperationException("Cannot transfer players involving an eliminated team.");
+        }
+
+        sourceTeam.RemovePlayer(player);
+        targetTeam.AddPlayer(player);
+    }
 }
