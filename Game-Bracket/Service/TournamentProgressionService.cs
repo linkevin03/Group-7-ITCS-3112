@@ -1,9 +1,24 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Game_Bracket.Contracts;
 using Game_Bracket.Domain;
 
 namespace Game_Bracket.Service;
+
+public sealed class TournamentCeremonyResult
+{
+    public string Status { get; }
+    public Team Champion { get; }
+    public int TotalMatches { get; }
+
+    public TournamentCeremonyResult(string status, Team champion, int totalMatches)
+    {
+        Status = status;
+        Champion = champion;
+        TotalMatches = totalMatches;
+    }
+}
 
 public class TournamentProgressionService : ITournamentProgressionService
 {
@@ -23,12 +38,12 @@ public class TournamentProgressionService : ITournamentProgressionService
         {
             throw new ArgumentNullException(nameof(loser));
         }
-        
+
         if (ReferenceEquals(winner, loser))
         {
             throw new ArgumentException("Winner and loser cannot be the same team.");
         }
-        
+
         if (!ReferenceEquals(winner, match.Team1) && !ReferenceEquals(winner, match.Team2))
         {
             throw new ArgumentException("Winner must be one of the competing teams.");
@@ -38,7 +53,7 @@ public class TournamentProgressionService : ITournamentProgressionService
         {
             throw new ArgumentException("Loser must be one of the competing teams.");
         }
-        
+
         match.SetWinner(winner);
         winner.RecordWin();
         loser.RecordLoss();
@@ -70,5 +85,31 @@ public class TournamentProgressionService : ITournamentProgressionService
         // Generate the next round matches using the bracket type strategy
         var nextRoundNumber = completedMatch.RoundNumber + 1;
         var nextRoundMatches = bracket.Type.GenerateNextRound(bracket.Matches, nextRoundNumber);
+    }
+
+    public TournamentCeremonyResult FinalizeTournament(Bracket bracket)
+    {
+        if (bracket == null)
+        {
+            throw new ArgumentNullException(nameof(bracket));
+        }
+
+        if (bracket.Matches.Count == 0 || bracket.Matches.Any(m => m.Winner == null))
+        {
+            throw new InvalidOperationException("Cannot finalize tournament while matches are still incomplete.");
+        }
+
+        Match finalMatch = bracket.Matches
+            .OrderByDescending(m => m.RoundNumber)
+            .First();
+
+        Team champion = finalMatch.Winner;
+
+        if (champion.IsEliminated)
+        {
+            throw new InvalidOperationException($"Champion candidate '{champion.Name}' cannot be eliminated.");
+        }
+
+        return new TournamentCeremonyResult("Completed", champion, bracket.Matches.Count);
     }
 }
