@@ -24,7 +24,7 @@ Greg Lowther:
 Dependency and Setup instructions:
 No dependency just C#. You would need to download SQLite if we implemented some disk-based service like exporting statistics.
 
-Usage Instructions (*There is a separate README file inside Game-Bracket folder*) :
+Usage Instructions:
 1. Create teams: Enter the number of teams (minimum 2), then provide each team's unique name and logo filename.
 2. View registered teams: Review the displayed list of teams, logos, and initial win counts.
 3. Register players: For each team, enter player name, email, and initial kills, deaths, and assists; confirm whether to add more players (y/n).
