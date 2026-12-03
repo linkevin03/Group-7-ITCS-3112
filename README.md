@@ -15,3 +15,6 @@ Usage Instructions (*There is a separate README file inside Game-Bracket folder*
 11. Check leaderboards: View team standings (wins and elimination status) and player rankings sorted by kills.
 12. Substitute players (optional): Answer y, enter the team name and departing player's email, register a replacement player with stats, and complete the swap.
 13. Finalize tournament: View final tournament status, total matches played, and the grand champion.
+
+<img width="1922" height="978" alt="FinalProjectDemo" src="https://github.com/user-attachments/assets/f693589c-3b22-4ccb-86a0-96034f2a7849" />
+
