@@ -4,6 +4,23 @@
 - John Kim - JK-0096
 - Greg Lowther - MightbetheG
 - …
+## Contributions
+Kevin Lin:
+-Initialize and Schedule Tournament Bracket
+-Tournament Rule Set & Format Configuration
+-Post-Match Telemetry & Bulk Stat Reporting
+-Register Team and Manage Roster
+-View Live Standings and Leaderboard
+
+John Kim:
+-Match Dispute Override & Bracket Rollback
+-Roster Substitution & Player Transfer
+-Match Rescheduling & Delay Adjustment
+-Grand Champion Ceremony & Tournament Finalization
+
+Greg Lowther:
+-Map Pool Veto & Match Setup
+
 ## Problem Statement
 In competitive gaming tournaments, multiple teams compete to be the proclaimed best, however it is hard to 
 keep track of which team is eliminated, who advances, who’s in the loser bracket, and which teams goes against each other. 
