@@ -11,6 +11,46 @@ namespace Game_Bracket
     {
         static void Main(string[] args)
         {
+            Console.WriteLine("======================================");
+            Console.WriteLine("   TOURNAMENT MANAGEMENT SYSTEM");
+            Console.WriteLine("======================================\n");
+
+            TournamentUser user = PromptForUserRole();
+            TournamentReportStore reportStore = new TournamentReportStore();
+
+            Console.WriteLine($"\nSigned in as {user.RoleName}.");
+
+            if (!user.CanManageTournament)
+            {
+                string? report = reportStore.Load();
+                if (report == null)
+                {
+                    Console.WriteLine(
+                        "No tournament information is available yet. " +
+                        "An organizer must add tournament information first.");
+                    return;
+                }
+
+                Console.WriteLine("\n========== TOURNAMENT INFORMATION ==========");
+                Console.WriteLine(report);
+                return;
+            }
+
+            RunOrganizerWorkflow(reportStore);
+        }
+
+        static TournamentUser PromptForUserRole()
+        {
+            Console.WriteLine("Choose your role:");
+            Console.WriteLine("1. Organizer - add and manage tournament information");
+            Console.WriteLine("2. Spectator - view tournament information only");
+
+            int choice = ReadInt("Role: ", 1, 2);
+            return choice == 1 ? new Organizer() : new Spectator();
+        }
+
+        static void RunOrganizerWorkflow(TournamentReportStore reportStore)
+        {
             // CORE SERVICES
             ITeamService teamService = new TeamService();
             IPlayerService playerService = new PlayerService();
@@ -24,10 +64,6 @@ namespace Game_Bracket
             BracketStateService bracketStateService = new BracketStateService();
 
             List<Player> allPlayers = new List<Player>();
-
-            Console.WriteLine("======================================");
-            Console.WriteLine("   TOURNAMENT MANAGEMENT SYSTEM");
-            Console.WriteLine("======================================\n");
 
             // ==========================================
             // 1. CREATE TEAMS
@@ -487,12 +523,110 @@ namespace Game_Bracket
                     $"\nGRAND CHAMPION: {ceremony.Champion.Name}!");
             }
 
+            reportStore.Save(BuildTournamentReport(
+                teamService.GetAllTeams(),
+                tournamentBracket,
+                mapPool,
+                mapVetoService.GetSelectedMap(),
+                agentSelectionService,
+                ceremony));
+
+            Console.WriteLine(
+                "Tournament information is now available to spectators.");
             Console.WriteLine("\nTournament completed.");
+
+            Console.Write(
+                "\nWould you like to export the tournament data as JSON? (y/n): ");
+            if (ReadYesNo())
+            {
+                TournamentJsonExporter jsonExporter = new TournamentJsonExporter();
+                string jsonPath = jsonExporter.Export(
+                    teamService.GetAllTeams(),
+                    tournamentBracket,
+                    mapPool,
+                    mapVetoService.GetSelectedMap(),
+                    agentSelectionService,
+                    ceremony);
+
+                Console.WriteLine($"JSON tournament report saved to: {jsonPath}");
+            }
         }
 
         // ==========================================
         // HELPER METHODS
         // ==========================================
+
+        static string BuildTournamentReport(
+            IEnumerable<Team> teams,
+            Bracket bracket,
+            IEnumerable<Map> mapPool,
+            Map selectedMap,
+            IAgentSelectionService agentSelectionService,
+            TournamentCeremonyResult ceremony)
+        {
+            var report = new System.Text.StringBuilder();
+            report.AppendLine($"Tournament Status: {ceremony.Status}");
+            report.AppendLine($"Matches Played: {ceremony.TotalMatches}");
+            report.AppendLine();
+
+            report.AppendLine("TEAMS AND ROSTERS");
+            foreach (Team team in teams)
+            {
+                report.AppendLine(
+                    $"{team.Name} | Logo: {team.Logo} | Wins: {team.Wins} | " +
+                    $"Losses: {team.Losses} | Eliminated: {team.IsEliminated}");
+
+                foreach (Player player in team.Roster)
+                {
+                    report.AppendLine(
+                        $"  {player.GetName()} | " +
+                        player.Stats.GetSummary());
+                }
+            }
+
+            report.AppendLine();
+            report.AppendLine("MATCHES");
+            foreach (Match match in bracket.Matches)
+            {
+                string winner = match.Winner?.Name ?? "Not recorded";
+                report.AppendLine(
+                    $"Round {match.RoundNumber}: {match.Team1.Name} vs " +
+                    $"{match.Team2.Name} | {match.StartTime} | Winner: {winner}");
+                foreach (AgentSelection selection in
+                         agentSelectionService.GetSelectionsForMatch(match))
+                {
+                    report.AppendLine(
+                        $"  {selection.Player.GetName()} - " +
+                        $"{selection.SelectedAgent.Name} " +
+                        $"({selection.SelectedAgent.Role})");
+                }
+            }
+
+            report.AppendLine();
+            report.AppendLine("MAP POOL");
+            foreach (Map map in mapPool)
+            {
+                report.AppendLine(map.GetMapDetails());
+            }
+
+            report.AppendLine($"Selected map: {selectedMap.GetMapDetails()}");
+
+            report.AppendLine();
+            report.AppendLine("FINAL STANDINGS");
+            foreach (Team team in teams.OrderByDescending(team => team.Wins))
+            {
+                report.AppendLine(
+                    $"{team.Name} | Wins: {team.Wins} | " +
+                    $"Eliminated: {team.IsEliminated}");
+            }
+
+            if (ceremony.Champion != null)
+            {
+                report.AppendLine($"Grand Champion: {ceremony.Champion.Name}");
+            }
+
+            return report.ToString();
+        }
 
         static string ReadRequired(string prompt)
         {
